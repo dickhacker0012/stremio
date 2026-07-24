@@ -22,7 +22,25 @@ jobs:
           chmod +x cloudflared-linux-amd64
           sudo mv cloudflared-linux-amd64 /usr/local/bin/cloudflared
 
-      - name: Create Cloudflare Tunnel
+      - name: Create Cloudflare Tunnel and Notify Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         run: |
           cloudflared --version
-          cloudflared tunnel --url http://localhost:11470
+
+          (
+            sleep 10
+            TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' cloudflared.log | head -n 1)
+
+            if [ -n "$TUNNEL_URL" ]; then
+              echo "Found Tunnel URL: $TUNNEL_URL"
+              curl -H "Content-Type: application/json" \
+                   -X POST \
+                   -d "{\"content\": \"$TUNNEL_URL\"}" \
+                   "$DISCORD_WEBHOOK" || true
+            else
+              echo "Failed to retrieve tunnel URL."
+            fi
+          ) &
+
+          cloudflared tunnel --url http://localhost:11470 2>&1 | tee cloudflared.log
