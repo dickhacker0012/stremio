@@ -6,15 +6,12 @@ on:
 jobs:
   launch-server:
     runs-on: ubuntu-latest
+    timeout-minutes: 120 # 視需求調整，避免跑到 6 小時上限
 
     steps:
       - name: Start Stremio Docker Container
         run: |
           docker run -d --name stremio-server -p 11470:11470 stremio/server
-
-      # - name: Create localhost.run Tunnel
-      #   run: |
-      #     ssh -R 80:localhost:11470 -o StrictHostKeyChecking=no nokey@localhost.run
 
       - name: Install cloudflared
         run: |
@@ -29,18 +26,21 @@ jobs:
           cloudflared --version
 
           (
-            sleep 10
-            TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' cloudflared.log | head -n 1)
-
-            if [ -n "$TUNNEL_URL" ]; then
-              echo "Found Tunnel URL: $TUNNEL_URL"
-              curl -H "Content-Type: application/json" \
-                   -X POST \
-                   -d "{\"content\": \"$TUNNEL_URL\"}" \
-                   "$DISCORD_WEBHOOK" || true
-            else
-              echo "Failed to retrieve tunnel URL."
-            fi
+            for i in $(seq 1 30); do
+              if [ -f cloudflared.log ]; then
+                TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' cloudflared.log | head -n 1 || true)
+                if [ -n "$TUNNEL_URL" ]; then
+                  echo "Tunnel URL found, sending to Discord..."
+                  curl -sS -H "Content-Type: application/json" \
+                       -X POST \
+                       -d "{\"content\": \"$TUNNEL_URL\"}" \
+                       "$DISCORD_WEBHOOK" || true
+                  exit 0
+                fi
+              fi
+              sleep 1
+            done
+            echo "Failed to retrieve tunnel URL within 30 seconds."
           ) &
 
-          cloudflared tunnel --url http://localhost:11470 2>&1 | tee cloudflared.log
+          cloudflared tunnel --url http://127.0.0.1:11470 > cloudflared.log 2>&1
