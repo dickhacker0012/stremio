@@ -6,7 +6,6 @@ on:
 jobs:
   launch-server:
     runs-on: ubuntu-latest
-    timeout-minutes: 120 # 視需求調整，避免跑到 6 小時上限
 
     steps:
       - name: Start Stremio Docker Container
