@@ -42,4 +42,4 @@ jobs:
             echo "Failed to retrieve tunnel URL within 30 seconds."
           ) &
 
-          cloudflared tunnel --url http://127.0.0.1:11470 > cloudflared.log 2>&1
+          cloudflared tunnel --url http://127.0.0.1:11470 2>&1 | tee cloudflared.log
